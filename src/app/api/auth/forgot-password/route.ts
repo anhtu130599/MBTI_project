@@ -1,59 +1,59 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import dbConnect from '@/lib/mongodb';
 import User from '@/core/infrastructure/database/models/User';
-import jwt from 'jsonwebtoken';
 import { sendPasswordResetEmail } from '@/core/infrastructure/external/nodemailer';
-
-const PASSWORD_RESET_SECRET = process.env.PASSWORD_RESET_SECRET || 'reset-secret';
 
 export async function POST(request: NextRequest) {
   try {
     const { email } = await request.json();
-    
-    if (!email) {
+
+    if (!email || typeof email !== 'string') {
       return NextResponse.json(
-        { error: 'Vui lòng cung cấp email' },
+        { error: 'Vui lòng cung cấp địa chỉ email' },
         { status: 400 }
       );
     }
-    
+
     await dbConnect();
-    
-    // Tìm người dùng theo email
-    const user = await User.findOne({ email });
-    
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+
     if (!user) {
-      // Trả về thành công ngay cả khi không tìm thấy email để tránh email enumeration
-      return NextResponse.json(
-        { message: 'Nếu email tồn tại, chúng tôi sẽ gửi link đặt lại mật khẩu' }
-      );
+      return NextResponse.json({
+        success: true,
+        message: 'Nếu email tồn tại trong hệ thống, chúng tôi sẽ gửi liên kết đặt lại mật khẩu.',
+      });
     }
-    
-    // Tạo token đặt lại mật khẩu
-    const token = jwt.sign(
-      { id: user._id, email: user.email },
-      PASSWORD_RESET_SECRET,
-      { expiresIn: '1h' }
-    );
-    
-    // Gửi email đặt lại mật khẩu
-    const emailSent = await sendPasswordResetEmail(user.email, token);
-    
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    user.resetPasswordToken = hashedToken;
+    user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
+    await user.save();
+
+    const emailSent = await sendPasswordResetEmail(user.email, rawToken);
+
     if (!emailSent) {
+      user.resetPasswordToken = null;
+      user.resetPasswordExpires = null;
+      await user.save();
       return NextResponse.json(
-        { error: 'Không thể gửi email đặt lại mật khẩu' },
+        { error: 'Không thể gửi email đặt lại mật khẩu lúc này. Vui lòng thử lại sau.' },
         { status: 500 }
       );
     }
-    
+
     return NextResponse.json({
-      message: 'Nếu email tồn tại, chúng tôi sẽ gửi link đặt lại mật khẩu'
+      success: true,
+      message: 'Nếu email tồn tại trong hệ thống, chúng tôi sẽ gửi liên kết đặt lại mật khẩu.',
     });
   } catch (error) {
     console.error('Error in forgot password:', error);
     return NextResponse.json(
-      { error: 'Có lỗi xảy ra' },
+      { error: 'Có lỗi xảy ra, vui lòng thử lại' },
       { status: 500 }
     );
   }
-} 
+}

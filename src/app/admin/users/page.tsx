@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Container,
   Typography,
@@ -24,17 +24,20 @@ import {
   Switch,
   Alert,
   CircularProgress,
-} from "@mui/material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import VisibilityIcon from "@mui/icons-material/Visibility";
+  MenuItem,
+} from '@mui/material';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import toast from 'react-hot-toast';
 
 interface User {
   _id: string;
   username: string;
   email: string;
   role: string;
-  emailVerified: boolean;
+  emailVerified?: boolean;
+  isVerified?: boolean;
   createdAt: string;
 }
 
@@ -47,22 +50,22 @@ export default function AdminUsersPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editForm, setEditForm] = useState({
-    username: "",
-    email: "",
-    role: "",
+    username: '',
+    email: '',
+    role: 'user',
     emailVerified: false,
   });
 
   useEffect(() => {
     async function checkAuth() {
-      const res = await fetch("/api/auth/me", { credentials: "include" });
+      const res = await fetch('/api/auth/me', { credentials: 'include' });
       if (!res.ok) {
-        router.push("/login");
+        router.push('/login');
         return;
       }
       const data = await res.json();
-      if (!data.success || !data.data || data.data.role !== "admin") {
-        router.push("/");
+      if (!data.success || !data.data || data.data.role !== 'admin') {
+        router.push('/');
         return;
       }
       fetchUsers();
@@ -72,14 +75,14 @@ export default function AdminUsersPage() {
 
   const fetchUsers = async () => {
     try {
-      const response = await fetch("/api/admin/users", {
-        credentials: "include"
+      const response = await fetch('/api/admin/users', {
+        credentials: 'include',
       });
-      if (!response.ok) throw new Error("Failed to fetch users");
+      if (!response.ok) throw new Error('Failed to fetch users');
       const data = await response.json();
-      setUsers(data);
+      setUsers(Array.isArray(data) ? data : []);
     } catch {
-      setError("Lỗi khi tải danh sách người dùng");
+      setError('Lỗi khi tải danh sách người dùng');
     } finally {
       setLoading(false);
     }
@@ -91,7 +94,7 @@ export default function AdminUsersPage() {
       username: user.username,
       email: user.email,
       role: user.role,
-      emailVerified: user.emailVerified,
+      emailVerified: Boolean(user.emailVerified ?? user.isVerified),
     });
     setEditDialogOpen(true);
   };
@@ -106,21 +109,27 @@ export default function AdminUsersPage() {
 
     try {
       const response = await fetch(`/api/admin/users/${selectedUser._id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(editForm),
       });
 
-      if (!response.ok) throw new Error("Failed to update user");
+      if (!response.ok) throw new Error('Failed to update user');
 
       const updatedUser = await response.json();
-      setUsers(users.map(user => 
-        user._id === selectedUser._id ? { ...user, ...updatedUser.user } : user
-      ));
+      setUsers(
+        users.map((user) =>
+          user._id === selectedUser._id
+            ? { ...user, ...updatedUser.user, _id: selectedUser._id }
+            : user
+        )
+      );
       setEditDialogOpen(false);
+      toast.success('Cập nhật người dùng thành công!');
     } catch {
-      setError("Lỗi khi cập nhật người dùng");
+      setError('Lỗi khi cập nhật người dùng');
+      toast.error('Lỗi khi cập nhật người dùng');
     }
   };
 
@@ -129,16 +138,18 @@ export default function AdminUsersPage() {
 
     try {
       const response = await fetch(`/api/admin/users/${selectedUser._id}`, {
-        method: "DELETE",
-        credentials: "include",
+        method: 'DELETE',
+        credentials: 'include',
       });
 
-      if (!response.ok) throw new Error("Failed to delete user");
+      if (!response.ok) throw new Error('Failed to delete user');
 
-      setUsers(users.filter(user => user._id !== selectedUser._id));
+      setUsers(users.filter((user) => user._id !== selectedUser._id));
       setDeleteDialogOpen(false);
+      toast.success('Đã xóa người dùng thành công!');
     } catch {
-      setError("Lỗi khi xóa người dùng");
+      setError('Lỗi khi xóa người dùng');
+      toast.error('Lỗi khi xóa người dùng');
     }
   };
 
@@ -152,7 +163,7 @@ export default function AdminUsersPage() {
 
   return (
     <Container maxWidth="lg">
-      <Typography variant="h4" gutterBottom>
+      <Typography variant="h4" gutterBottom fontWeight={700}>
         Quản lý người dùng
       </Typography>
 
@@ -175,49 +186,50 @@ export default function AdminUsersPage() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {users.map((user) => (
-              <TableRow key={user._id}>
-                <TableCell>{user.username}</TableCell>
-                <TableCell>{user.email}</TableCell>
-                <TableCell>{user.role === 'admin' ? 'Quản trị viên' : 'Người dùng'}</TableCell>
-                <TableCell>
-                  {user.emailVerified ? 'Đã xác thực' : 'Chưa xác thực'}
-                </TableCell>
-                <TableCell>
-                  {new Date(user.createdAt).toLocaleDateString('vi-VN')}
-                </TableCell>
-                <TableCell>
-                  <IconButton
-                    onClick={() => handleEditClick(user)}
-                    color="primary"
-                    size="small"
-                  >
-                    <EditIcon />
-                  </IconButton>
-                  <IconButton
-                    onClick={() => handleDeleteClick(user)}
-                    color="error"
-                    size="small"
-                    disabled={user.role === 'admin'}
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                  <IconButton
-                    onClick={() => router.push(`/admin/users/${user._id}`)}
-                    color="info"
-                    size="small"
-                  >
-                    <VisibilityIcon />
-                  </IconButton>
-                </TableCell>
-              </TableRow>
-            ))}
+            {users.map((user) => {
+              const verified = Boolean(user.emailVerified ?? user.isVerified);
+              return (
+                <TableRow key={user._id}>
+                  <TableCell>{user.username}</TableCell>
+                  <TableCell>{user.email}</TableCell>
+                  <TableCell>{user.role === 'admin' ? 'Quản trị viên' : 'Người dùng'}</TableCell>
+                  <TableCell>{verified ? 'Đã xác thực' : 'Chưa xác thực'}</TableCell>
+                  <TableCell>{new Date(user.createdAt).toLocaleDateString('vi-VN')}</TableCell>
+                  <TableCell>
+                    <IconButton
+                      onClick={() => handleEditClick(user)}
+                      color="primary"
+                      size="small"
+                      aria-label="Chỉnh sửa"
+                    >
+                      <EditIcon />
+                    </IconButton>
+                    <IconButton
+                      onClick={() => handleDeleteClick(user)}
+                      color="error"
+                      size="small"
+                      disabled={user.role === 'admin'}
+                      aria-label="Xóa"
+                    >
+                      <DeleteIcon />
+                    </IconButton>
+                    <IconButton
+                      onClick={() => router.push(`/admin/users/${user._id}`)}
+                      color="info"
+                      size="small"
+                      aria-label="Xem chi tiết"
+                    >
+                      <VisibilityIcon />
+                    </IconButton>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </TableContainer>
 
-      {/* Dialog chỉnh sửa người dùng */}
-      <Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)}>
+      <Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Chỉnh sửa người dùng</DialogTitle>
         <DialogContent>
           <TextField
@@ -235,7 +247,19 @@ export default function AdminUsersPage() {
             value={editForm.email}
             onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
           />
+          <TextField
+            margin="dense"
+            select
+            label="Vai trò"
+            fullWidth
+            value={editForm.role}
+            onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+          >
+            <MenuItem value="user">Người dùng</MenuItem>
+            <MenuItem value="admin">Quản trị viên</MenuItem>
+          </TextField>
           <FormControlLabel
+            sx={{ mt: 1 }}
             control={
               <Switch
                 checked={editForm.emailVerified}
@@ -253,7 +277,6 @@ export default function AdminUsersPage() {
         </DialogActions>
       </Dialog>
 
-      {/* Dialog xác nhận xóa */}
       <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
         <DialogTitle>Xác nhận xóa</DialogTitle>
         <DialogContent>
@@ -270,4 +293,4 @@ export default function AdminUsersPage() {
       </Dialog>
     </Container>
   );
-} 
+}

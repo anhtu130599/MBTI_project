@@ -7,8 +7,15 @@ export interface User {
   lastName?: string;
   role: 'user' | 'admin';
   isVerified: boolean;
+  emailVerified?: boolean;
+  verificationToken?: string | null;
+  verificationTokenExpires?: Date | null;
+  resetPasswordToken?: string | null;
+  resetPasswordExpires?: Date | null;
   personalityType?: string;
   profilePicture?: string;
+  avatar?: string;
+  lastLogin?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,8 +28,10 @@ export interface CreateUserDto {
   lastName?: string;
   role: 'user' | 'admin';
   isVerified: boolean;
+  emailVerified?: boolean;
   personalityType?: string;
   profilePicture?: string;
+  avatar?: string;
 }
 
 export interface UpdateUserDto {
@@ -31,6 +40,7 @@ export interface UpdateUserDto {
   lastName?: string;
   personalityType?: string;
   profilePicture?: string;
+  avatar?: string;
 }
 
 export interface LoginDto {
@@ -38,9 +48,12 @@ export interface LoginDto {
   password: string;
 }
 
-export type UserResponse = Omit<User, 'password'>;
+export type UserResponse = Omit<
+  User,
+  'password' | 'verificationToken' | 'verificationTokenExpires' | 'resetPasswordToken' | 'resetPasswordExpires'
+>;
 
 export interface AuthResponse {
   user: UserResponse;
   token: string;
-} 
+}

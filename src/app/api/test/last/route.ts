@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import dbConnect from '@/lib/mongodb';
-import { TestResult } from '@/models';
 import { cookies } from 'next/headers';
 import { jwtVerify } from 'jose';
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+import dbConnect from '@/lib/mongodb';
+import { TestResult } from '@/models';
+import { getJwtSecretKey } from '@/shared/utils/auth';
 
 export async function GET() {
   try {
@@ -14,11 +14,11 @@ export async function GET() {
     }
     let payload;
     try {
-      payload = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
+      payload = await jwtVerify(token, getJwtSecretKey());
     } catch {
       return NextResponse.json({ error: 'Token không hợp lệ.' }, { status: 401 });
     }
-    const userId = payload.payload.userId;
+    const userId = payload.payload.userId || payload.payload.id;
     await dbConnect();
     const result = await TestResult.findOne({ userId }).sort({ createdAt: -1 });
     if (!result) {
@@ -28,10 +28,10 @@ export async function GET() {
       id: result._id,
       personalityType: result.personalityType,
       careerRecommendations: result.careerRecommendations,
-      timestamp: result.createdAt
+      timestamp: result.createdAt,
     });
   } catch (error) {
     console.error('Error fetching last test result:', error);
-    return NextResponse.json({ error: 'Failed to fetch last test result' }, { status: 500 });
+    return NextResponse.json({ error: 'Không thể tải kết quả gần nhất' }, { status: 500 });
   }
-} 
+}

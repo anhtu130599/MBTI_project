@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Container,
@@ -16,8 +16,12 @@ function VerifyEmailContent() {
   const [message, setMessage] = useState('');
   const router = useRouter();
   const searchParams = useSearchParams();
+  const hasVerifiedRef = useRef(false);
 
   useEffect(() => {
+    if (hasVerifiedRef.current) return;
+    hasVerifiedRef.current = true;
+
     const verifyEmail = async () => {
       const token = searchParams.get('token');
       if (!token) {
@@ -40,7 +44,7 @@ function VerifyEmailContent() {
 
         if (response.ok) {
           setStatus('success');
-          setMessage('Xác thực email thành công! Bạn có thể đăng nhập ngay bây giờ.');
+          setMessage(data.message || 'Xác thực email thành công! Bạn có thể đăng nhập ngay bây giờ.');
           setTimeout(() => {
             router.push('/login');
           }, 3000);
@@ -79,8 +83,8 @@ function VerifyEmailContent() {
           )}
 
           {message && (
-            <Alert 
-              severity={status === 'success' ? 'success' : 'error'} 
+            <Alert
+              severity={status === 'success' ? 'success' : 'error'}
               sx={{ mt: 2 }}
             >
               {message}
@@ -94,14 +98,16 @@ function VerifyEmailContent() {
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={
-      <Container maxWidth="sm">
-        <Box sx={{ mt: 8, display: 'flex', justifyContent: 'center' }}>
-          <CircularProgress />
-        </Box>
-      </Container>
-    }>
+    <Suspense
+      fallback={
+        <Container maxWidth="sm">
+          <Box sx={{ mt: 8, display: 'flex', justifyContent: 'center' }}>
+            <CircularProgress />
+          </Box>
+        </Container>
+      }
+    >
       <VerifyEmailContent />
     </Suspense>
   );
-} 
+}

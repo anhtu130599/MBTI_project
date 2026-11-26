@@ -1,39 +1,28 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import { TestResult } from '@/models';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+import { verifyAdminAuth } from '@/shared/utils/auth';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const cookieStore = cookies();
-    const token = cookieStore.get('auth-token')?.value;
-    if (!token) {
-      return NextResponse.json({ error: 'Bạn cần đăng nhập.' }, { status: 401 });
+    const authResult = await verifyAdminAuth(request);
+    if (!authResult.success) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
-    let payload;
-    try {
-      payload = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-    } catch {
-      return NextResponse.json({ error: 'Token không hợp lệ.' }, { status: 401 });
-    }
-    if (payload.payload.role !== 'admin') {
-      return NextResponse.json({ error: 'Chỉ admin mới được phép truy cập.' }, { status: 403 });
-    }
+
     await dbConnect();
-    const results = await TestResult.find({});
+    const results = await TestResult.find({}).sort({ createdAt: -1 });
     return NextResponse.json({
-      results: results.map(r => ({
+      results: results.map((r) => ({
         id: r._id,
         userId: r.userId,
         personalityType: r.personalityType,
         careerRecommendations: r.careerRecommendations,
-        timestamp: r.createdAt
-      }))
+        timestamp: r.createdAt,
+      })),
     });
   } catch (error) {
     console.error('Error fetching all test results:', error);
-    return NextResponse.json({ error: 'Failed to fetch all test results' }, { status: 500 });
+    return NextResponse.json({ error: 'Không thể tải danh sách kết quả test' }, { status: 500 });
   }
-} 
+}

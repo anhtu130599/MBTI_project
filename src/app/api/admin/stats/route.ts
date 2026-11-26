@@ -4,17 +4,13 @@ import { verifyAdminAuth } from '@/shared/utils/auth';
 
 export async function GET(request: NextRequest) {
   try {
-    // Verify admin authentication
     const authResult = await verifyAdminAuth(request);
     if (!authResult.success) {
-      console.log('Admin auth failed:', authResult.error);
       return NextResponse.json(
         { message: authResult.error },
         { status: authResult.status }
       );
     }
-
-    console.log('Admin authenticated:', authResult.username, 'role:', authResult.role);
 
     await dbConnect();
 
@@ -22,8 +18,8 @@ export async function GET(request: NextRequest) {
     const Question = (await import('@/core/infrastructure/database/models/Question')).default;
     const PersonalityDetailInfo = (await import('@/core/infrastructure/database/models/PersonalityDetailInfo')).default;
     const Career = (await import('@/core/infrastructure/database/models/Career')).default;
+    const { TestResult } = await import('@/models');
 
-    // Get current date for recent stats
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
@@ -33,44 +29,39 @@ export async function GET(request: NextRequest) {
       totalPersonalityTypes,
       totalCareers,
       recentUsers,
-      totalUsersLastMonth
+      totalUsersBefore30Days,
+      totalTestsCompleted,
+      recentTestsCount,
     ] = await Promise.all([
       User.countDocuments(),
-      Question.countDocuments({}),
+      Question.countDocuments({ isActive: { $ne: false } }),
       PersonalityDetailInfo.countDocuments(),
       Career.countDocuments(),
       User.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
-      User.countDocuments({ createdAt: { $lt: thirtyDaysAgo } })
+      User.countDocuments({ createdAt: { $lt: thirtyDaysAgo } }),
+      TestResult.countDocuments(),
+      TestResult.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
     ]);
 
-    // Calculate growth percentage
-    const growthPercentage = totalUsersLastMonth > 0 
-      ? Math.round((recentUsers / totalUsersLastMonth) * 100)
-      : 0;
+    const growthPercentage =
+      totalUsersBefore30Days > 0
+        ? Math.round((recentUsers / totalUsersBefore30Days) * 100)
+        : recentUsers > 0
+          ? 100
+          : 0;
 
-    // Mock test data (will be real when test results collection exists)
-    const totalTestsCompleted = Math.floor(totalUsers * 1.5); // Estimate
-    const recentTestsCount = Math.floor(recentUsers * 2); // Estimate
-
-    const stats = {
+    return NextResponse.json({
       totalUsers,
       totalTestsCompleted,
       totalQuestions,
       totalPersonalityTypes,
       totalCareers,
       recentTestsCount,
-      growthPercentage
-    };
-
-    console.log('Admin stats fetched successfully:', stats);
-
-    return NextResponse.json(stats);
+      growthPercentage,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Internal server error';
     console.error('Admin stats error:', error);
-    return NextResponse.json(
-      { message },
-      { status: 500 }
-    );
+    return NextResponse.json({ message }, { status: 500 });
   }
-} 
+}

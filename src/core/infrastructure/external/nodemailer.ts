@@ -1,27 +1,77 @@
 import nodemailer from 'nodemailer';
 
-// Cấu hình transporter cho Nodemailer
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
-  },
-});
+function getAppBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+}
 
-// Hàm gửi email xác thực đăng ký
-export async function sendVerificationEmail(email: string, token: string) {
-  const verifyUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/verify-email?token=${token}`;
-  
+function getSmtpConfig() {
+  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const port = Number(process.env.SMTP_PORT || 465);
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASSWORD;
+  return { host, port, user, pass };
+}
+
+function createTransporter() {
+  const { host, port, user, pass } = getSmtpConfig();
+  if (!user || !pass) {
+    return null;
+  }
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  });
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Sends an email verification link to newly registered users.
+ */
+export async function sendVerificationEmail(
+  email: string,
+  token: string,
+  fullName?: string,
+  username?: string
+): Promise<boolean> {
+  const transporter = createTransporter();
+  const { user } = getSmtpConfig();
+  if (!transporter || !user) {
+    console.warn('SMTP credentials are not configured; skipping verification email.');
+    return false;
+  }
+
+  const verifyUrl = `${getAppBaseUrl()}/verify-email?token=${encodeURIComponent(token)}`;
+  const safeName = escapeHtml(fullName || username || 'bạn');
+  const safeUsername = username ? escapeHtml(username) : '';
+
   const mailOptions = {
-    from: process.env.EMAIL_USER,
+    from: user,
     to: email,
-    subject: 'Xác nhận đăng ký tài khoản',
+    subject: 'Xác thực email tài khoản MBTI Career Test',
     html: `
-      <h1>Xác nhận đăng ký tài khoản</h1>
-      <p>Cảm ơn bạn đã đăng ký tài khoản. Vui lòng nhấn vào link dưới đây để xác nhận email của bạn:</p>
-      <a href="${verifyUrl}">Xác nhận email</a>
-      <p>Link này sẽ hết hạn sau 24 giờ.</p>
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <h1 style="color: #2563eb;">Xác thực email tài khoản</h1>
+        <p>Xin chào <strong>${safeName}</strong>,</p>
+        ${safeUsername ? `<p>Cảm ơn bạn đã đăng ký tài khoản với tên đăng nhập: <strong>${safeUsername}</strong>.</p>` : '<p>Cảm ơn bạn đã đăng ký tài khoản tại MBTI Career Test.</p>'}
+        <p>Vui lòng nhấn vào nút bên dưới để xác thực địa chỉ email của bạn:</p>
+        <p style="margin: 24px 0;">
+          <a href="${verifyUrl}" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">
+            Xác thực email ngay
+          </a>
+        </p>
+        <p style="font-size: 13px; color: #6b7280;">Hoặc mở đường dẫn: ${verifyUrl}</p>
+        <p>Liên kết này sẽ hết hạn sau 24 giờ.</p>
+      </div>
     `,
   };
 
@@ -34,20 +84,36 @@ export async function sendVerificationEmail(email: string, token: string) {
   }
 }
 
-// Hàm gửi email đặt lại mật khẩu
-export async function sendPasswordResetEmail(email: string, token: string) {
-  const resetUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/reset-password?token=${token}`;
-  
+/**
+ * Sends a one-time password reset link to the user's email address.
+ */
+export async function sendPasswordResetEmail(email: string, token: string): Promise<boolean> {
+  const transporter = createTransporter();
+  const { user } = getSmtpConfig();
+  if (!transporter || !user) {
+    console.warn('SMTP credentials are not configured; skipping password reset email.');
+    return false;
+  }
+
+  const resetUrl = `${getAppBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`;
+
   const mailOptions = {
-    from: process.env.EMAIL_USER,
+    from: user,
     to: email,
-    subject: 'Đặt lại mật khẩu',
+    subject: 'Đặt lại mật khẩu - MBTI Career Test',
     html: `
-      <h1>Đặt lại mật khẩu</h1>
-      <p>Bạn đã yêu cầu đặt lại mật khẩu. Vui lòng nhấn vào link dưới đây để đặt lại mật khẩu:</p>
-      <a href="${resetUrl}">Đặt lại mật khẩu</a>
-      <p>Link này sẽ hết hạn sau 1 giờ.</p>
-      <p>Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 10px;">
+        <h1 style="color: #2563eb;">Đặt lại mật khẩu</h1>
+        <p>Bạn đã yêu cầu đặt lại mật khẩu cho tài khoản MBTI Career Test.</p>
+        <p>Vui lòng nhấn vào nút bên dưới để tạo mật khẩu mới:</p>
+        <p style="margin: 24px 0;">
+          <a href="${resetUrl}" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">
+            Đặt lại mật khẩu
+          </a>
+        </p>
+        <p>Liên kết này chỉ sử dụng được một lần và sẽ hết hạn sau 1 giờ.</p>
+        <p>Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
+      </div>
     `,
   };
 
@@ -60,66 +126,57 @@ export async function sendPasswordResetEmail(email: string, token: string) {
   }
 }
 
-// Hàm gửi email thông báo đổi mật khẩu thành công
-export async function sendPasswordChangeNotificationEmail(email: string, userName?: string) {
+/**
+ * Sends a security notification email after a successful password change.
+ */
+export async function sendPasswordChangeNotificationEmail(
+  email: string,
+  userName?: string
+): Promise<boolean> {
+  const transporter = createTransporter();
+  const { user } = getSmtpConfig();
+  if (!transporter || !user) {
+    console.warn('SMTP credentials are not configured; skipping password change notification email.');
+    return false;
+  }
+
   const currentTime = new Date().toLocaleString('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   });
-  
+
+  const safeUser = escapeHtml(userName || 'bạn');
+  const safeEmail = escapeHtml(email);
+
   const mailOptions = {
-    from: process.env.EMAIL_USER,
+    from: user,
     to: email,
-    subject: '🔐 Thông báo: Mật khẩu đã được thay đổi',
+    subject: 'Thông báo bảo mật: Mật khẩu đã được thay đổi',
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
-        <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2E7D32; margin-bottom: 10px;">🔐 Thông báo bảo mật</h1>
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h1 style="color: #2E7D32; margin-bottom: 8px;">Thông báo bảo mật</h1>
           <p style="color: #666; font-size: 16px;">Mật khẩu tài khoản của bạn đã được thay đổi</p>
         </div>
-        
-        <div style="background-color: #E8F5E8; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-          <h2 style="color: #2E7D32; margin-top: 0;">Xin chào ${userName || 'bạn'}!</h2>
+        <div style="background-color: #E8F5E8; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+          <h2 style="color: #2E7D32; margin-top: 0;">Xin chào ${safeUser}!</h2>
           <p style="margin: 0; line-height: 1.6;">
-            Chúng tôi gửi email này để thông báo rằng mật khẩu cho tài khoản của bạn đã được thay đổi thành công.
+            Mật khẩu cho tài khoản MBTI Career Test của bạn vừa được cập nhật thành công.
           </p>
         </div>
-        
-        <div style="background-color: #F5F5F5; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
-          <strong>📅 Thời gian thay đổi:</strong> ${currentTime}
-          <br><strong>📧 Email tài khoản:</strong> ${email}
-          <br><strong>🌐 Địa chỉ IP:</strong> [Được ẩn vì lý do bảo mật]
+        <div style="background-color: #F5F5F5; padding: 14px; border-radius: 6px; margin-bottom: 16px;">
+          <strong>Thời gian:</strong> ${currentTime}<br>
+          <strong>Email tài khoản:</strong> ${safeEmail}
         </div>
-        
-        <div style="background-color: #FFF3CD; padding: 15px; border-radius: 5px; border-left: 4px solid #FFC107; margin-bottom: 20px;">
-          <h3 style="color: #856404; margin-top: 0;">⚠️ Bảo mật quan trọng</h3>
-          <p style="margin: 0; color: #856404; line-height: 1.6;">
-            <strong>Nếu bạn KHÔNG thực hiện thay đổi này:</strong>
-            <br>• Tài khoản của bạn có thể đã bị xâm nhập
-            <br>• Hãy liên hệ với chúng tôi ngay lập tức
-            <br>• Thay đổi mật khẩu và kích hoạt xác thực 2 yếu tố nếu có thể
-          </p>
-        </div>
-        
-        <div style="text-align: center; margin-bottom: 20px;">
-          <a href="${process.env.NEXT_PUBLIC_BASE_URL}/login" 
-             style="background-color: #1976D2; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">
-            🔑 Đăng nhập ngay
+        <div style="text-align: center; margin-bottom: 16px;">
+          <a href="${getAppBaseUrl()}/login"
+             style="background-color: #2563eb; color: white; padding: 12px 28px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">
+            Đăng nhập ngay
           </a>
-        </div>
-        
-        <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
-        
-        <div style="text-align: center; color: #666; font-size: 14px;">
-          <p style="margin: 5px 0;">📧 Email này được gửi tự động từ hệ thống MBTI Career Test</p>
-          <p style="margin: 5px 0;">🚫 Vui lòng không trả lời email này</p>
-          <p style="margin: 5px 0;">
-            💡 <strong>Mẹo bảo mật:</strong> Luôn sử dụng mật khẩu mạnh và không chia sẻ cho ai
-          </p>
         </div>
       </div>
     `,
@@ -132,4 +189,4 @@ export async function sendPasswordChangeNotificationEmail(email: string, userNam
     console.error('Error sending password change notification email:', error);
     return false;
   }
-} 
+}

@@ -28,6 +28,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import Autocomplete from '@mui/material/Autocomplete';
+import toast from 'react-hot-toast';
 
 interface Career {
   _id: string;
@@ -53,6 +54,7 @@ export default function AdminCareersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCareer, setSelectedCareer] = useState<Career | null>(null);
+  const [careerToDelete, setCareerToDelete] = useState<Career | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
@@ -90,8 +92,12 @@ export default function AdminCareersPage() {
 
   useEffect(() => {
     fetch('/api/personality-types')
-      .then(res => res.json())
-      .then(data => setMbtiTypes(data.map((t: { type: string }) => t.type)));
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setMbtiTypes(data.map((t: { type: string }) => t.type));
+        }
+      });
   }, []);
 
   const fetchCareers = async () => {
@@ -99,7 +105,7 @@ export default function AdminCareersPage() {
       const response = await fetch('/api/admin/careers', { credentials: 'include' });
       if (!response.ok) throw new Error('Failed to fetch careers');
       const data = await response.json();
-      setCareers(data);
+      setCareers(Array.isArray(data) ? data : []);
     } catch {
       setError('Lỗi khi tải danh sách nghề nghiệp');
     } finally {
@@ -147,20 +153,23 @@ export default function AdminCareersPage() {
     setDialogOpen(true);
   };
 
-  const handleDeleteClick = async (id: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa nghề nghiệp này?')) return;
+  const handleConfirmDelete = async () => {
+    if (!careerToDelete) return;
 
     try {
-      const response = await fetch(`/api/admin/careers/${id}`, {
+      const response = await fetch(`/api/admin/careers/${careerToDelete._id}`, {
         method: 'DELETE',
-        credentials: 'include'
+        credentials: 'include',
       });
 
       if (!response.ok) throw new Error('Failed to delete career');
 
-      setCareers(careers.filter(career => career._id !== id));
+      setCareers(careers.filter((career) => career._id !== careerToDelete._id));
+      toast.success('Đã xóa nghề nghiệp!');
+      setCareerToDelete(null);
     } catch {
       setError('Lỗi khi xóa nghề nghiệp');
+      toast.error('Lỗi khi xóa nghề nghiệp');
     }
   };
 
@@ -169,8 +178,8 @@ export default function AdminCareersPage() {
       const data = {
         title: formData.title,
         description: formData.description,
-        personalityTypes: formData.personalityTypes.split('\n').filter(s => s.trim()),
-        requiredSkills: formData.requiredSkills.split('\n').filter(s => s.trim()),
+        personalityTypes: formData.personalityTypes.split('\n').filter((s) => s.trim()),
+        requiredSkills: formData.requiredSkills.split('\n').filter((s) => s.trim()),
         industry: formData.industry,
         salaryRange: {
           min: Number(formData.salaryMin),
@@ -192,7 +201,7 @@ export default function AdminCareersPage() {
           method: selectedCareer ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data),
-          credentials: 'include'
+          credentials: 'include',
         }
       );
 
@@ -200,15 +209,20 @@ export default function AdminCareersPage() {
 
       const savedCareer = await response.json();
       if (selectedCareer) {
-        setCareers(careers.map(career => 
-          career._id === selectedCareer._id ? savedCareer : career
-        ));
+        setCareers(
+          careers.map((career) =>
+            career._id === selectedCareer._id ? savedCareer : career
+          )
+        );
+        toast.success('Cập nhật nghề nghiệp thành công!');
       } else {
         setCareers([...careers, savedCareer]);
+        toast.success('Thêm nghề nghiệp thành công!');
       }
       setDialogOpen(false);
     } catch {
       setError('Lỗi khi lưu nghề nghiệp');
+      toast.error('Lỗi khi lưu nghề nghiệp');
     }
   };
 
@@ -222,15 +236,11 @@ export default function AdminCareersPage() {
 
   return (
     <Container maxWidth="lg">
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 4 }}>
-        <Typography variant="h4" component="h1" gutterBottom>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
+        <Typography variant="h4" component="h1" fontWeight={700}>
           Quản lý nghề nghiệp
         </Typography>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={handleAddClick}
-        >
+        <Button variant="contained" startIcon={<AddIcon />} onClick={handleAddClick}>
           Thêm mới
         </Button>
       </Box>
@@ -262,13 +272,15 @@ export default function AdminCareersPage() {
                     onClick={() => handleEditClick(career)}
                     color="primary"
                     size="small"
+                    aria-label="Chỉnh sửa"
                   >
                     <EditIcon />
                   </IconButton>
                   <IconButton
-                    onClick={() => handleDeleteClick(career._id)}
+                    onClick={() => setCareerToDelete(career)}
                     color="error"
                     size="small"
+                    aria-label="Xóa"
                   >
                     <DeleteIcon />
                   </IconButton>
@@ -310,27 +322,33 @@ export default function AdminCareersPage() {
               <TextField
                 {...params}
                 margin="dense"
-                label="Loại tính cách phù hợp (chọn hoặc nhập, mỗi dòng một loại)"
+                label="Loại tính cách phù hợp"
                 fullWidth
-                multiline
-                rows={3}
               />
             )}
           />
-          <TextField label="Ngành nghề" value={formData.industry} onChange={e => setFormData({ ...formData, industry: e.target.value })} fullWidth margin="normal" required />
-          <TextField label="Kỹ năng cần thiết (mỗi dòng 1 kỹ năng)" value={formData.requiredSkills} onChange={e => setFormData({ ...formData, requiredSkills: e.target.value })} fullWidth margin="normal" multiline minRows={2} required />
-          <TextField label="Trình độ học vấn" value={formData.educationLevel} onChange={e => setFormData({ ...formData, educationLevel: e.target.value })} fullWidth margin="normal" required />
-          <TextField label="Cấp bậc kinh nghiệm" value={formData.experienceLevel} onChange={e => setFormData({ ...formData, experienceLevel: e.target.value })} fullWidth margin="normal" select required >
-            {experienceLevels.map(level => <MenuItem key={level} value={level}>{level}</MenuItem>)}
+          <TextField label="Ngành nghề" value={formData.industry} onChange={(e) => setFormData({ ...formData, industry: e.target.value })} fullWidth margin="normal" required />
+          <TextField label="Kỹ năng cần thiết (mỗi dòng 1 kỹ năng)" value={formData.requiredSkills} onChange={(e) => setFormData({ ...formData, requiredSkills: e.target.value })} fullWidth margin="normal" multiline minRows={2} required />
+          <TextField label="Trình độ học vấn" value={formData.educationLevel} onChange={(e) => setFormData({ ...formData, educationLevel: e.target.value })} fullWidth margin="normal" required />
+          <TextField label="Cấp bậc kinh nghiệm" value={formData.experienceLevel} onChange={(e) => setFormData({ ...formData, experienceLevel: e.target.value })} fullWidth margin="normal" select required>
+            {experienceLevels.map((level) => (
+              <MenuItem key={level} value={level}>
+                {level}
+              </MenuItem>
+            ))}
           </TextField>
-          <TextField label="Mức lương tối thiểu" value={formData.salaryMin} onChange={e => setFormData({ ...formData, salaryMin: e.target.value })} fullWidth margin="normal" type="number" required />
-          <TextField label="Mức lương tối đa" value={formData.salaryMax} onChange={e => setFormData({ ...formData, salaryMax: e.target.value })} fullWidth margin="normal" type="number" required />
-          <TextField label="Đơn vị tiền tệ" value={formData.salaryCurrency} onChange={e => setFormData({ ...formData, salaryCurrency: e.target.value })} fullWidth margin="normal" select required >
-            {currencyOptions.map(cur => <MenuItem key={cur} value={cur}>{cur}</MenuItem>)}
+          <TextField label="Mức lương tối thiểu" value={formData.salaryMin} onChange={(e) => setFormData({ ...formData, salaryMin: e.target.value })} fullWidth margin="normal" type="number" required />
+          <TextField label="Mức lương tối đa" value={formData.salaryMax} onChange={(e) => setFormData({ ...formData, salaryMax: e.target.value })} fullWidth margin="normal" type="number" required />
+          <TextField label="Đơn vị tiền tệ" value={formData.salaryCurrency} onChange={(e) => setFormData({ ...formData, salaryCurrency: e.target.value })} fullWidth margin="normal" select required>
+            {currencyOptions.map((cur) => (
+              <MenuItem key={cur} value={cur}>
+                {cur}
+              </MenuItem>
+            ))}
           </TextField>
-          <TextField label="Môi trường làm việc" value={formData.workEnvironment} onChange={e => setFormData({ ...formData, workEnvironment: e.target.value })} fullWidth margin="normal" required />
-          <TextField label="Địa điểm" value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} fullWidth margin="normal" required />
-          <TextField label="Triển vọng nghề nghiệp" value={formData.jobOutlook} onChange={e => setFormData({ ...formData, jobOutlook: e.target.value })} fullWidth margin="normal" required />
+          <TextField label="Môi trường làm việc" value={formData.workEnvironment} onChange={(e) => setFormData({ ...formData, workEnvironment: e.target.value })} fullWidth margin="normal" required />
+          <TextField label="Địa điểm" value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} fullWidth margin="normal" required />
+          <TextField label="Triển vọng nghề nghiệp" value={formData.jobOutlook} onChange={(e) => setFormData({ ...formData, jobOutlook: e.target.value })} fullWidth margin="normal" required />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialogOpen(false)}>Hủy</Button>
@@ -339,6 +357,21 @@ export default function AdminCareersPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Dialog open={Boolean(careerToDelete)} onClose={() => setCareerToDelete(null)}>
+        <DialogTitle>Xác nhận xóa nghề nghiệp</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Bạn có chắc chắn muốn xóa nghề nghiệp &quot;{careerToDelete?.title}&quot;?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCareerToDelete(null)}>Hủy</Button>
+          <Button onClick={handleConfirmDelete} variant="contained" color="error">
+            Xóa
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Container>
   );
-} 
+}

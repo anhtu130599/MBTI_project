@@ -18,9 +18,9 @@ export const Button: React.FC<ButtonProps> = ({
     <MuiButton
       {...props}
       disabled={disabled || isLoading}
-      startIcon={isLoading ? <CircularProgress size={16} /> : props.startIcon}
+      startIcon={isLoading ? <CircularProgress size={16} color="inherit" /> : props.startIcon}
     >
-      {isLoading ? (loadingText || 'Loading...') : children}
+      {isLoading ? (loadingText || 'Đang xử lý...') : children}
     </MuiButton>
   );
-}; 
+};

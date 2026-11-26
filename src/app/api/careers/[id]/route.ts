@@ -1,18 +1,27 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Career from '@/models/Career';
+import { verifyAdminAuth } from '@/shared/utils/auth';
 
 export async function GET(
-  request: Request,
+  _request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
+    if (!mongoose.Types.ObjectId.isValid(params.id)) {
+      return NextResponse.json(
+        { error: 'ID nghề nghiệp không hợp lệ' },
+        { status: 400 }
+      );
+    }
+
     await dbConnect();
     const career = await Career.findById(params.id);
 
     if (!career) {
       return NextResponse.json(
-        { error: 'Career not found' },
+        { error: 'Không tìm thấy nghề nghiệp' },
         { status: 404 }
       );
     }
@@ -21,20 +30,35 @@ export async function GET(
   } catch (error) {
     console.error('Error fetching career:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch career' },
+      { error: 'Không thể tải chi tiết nghề nghiệp' },
       { status: 500 }
     );
   }
 }
 
 export async function PUT(
-  request: Request,
+  request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
+    const authResult = await verifyAdminAuth(request);
+    if (!authResult.success) {
+      return NextResponse.json(
+        { error: authResult.error },
+        { status: authResult.status }
+      );
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(params.id)) {
+      return NextResponse.json(
+        { error: 'ID nghề nghiệp không hợp lệ' },
+        { status: 400 }
+      );
+    }
+
     await dbConnect();
     const updates = await request.json();
-    
+
     const career = await Career.findByIdAndUpdate(
       params.id,
       updates,
@@ -43,7 +67,7 @@ export async function PUT(
 
     if (!career) {
       return NextResponse.json(
-        { error: 'Career not found' },
+        { error: 'Không tìm thấy nghề nghiệp' },
         { status: 404 }
       );
     }
@@ -52,33 +76,48 @@ export async function PUT(
   } catch (error) {
     console.error('Error updating career:', error);
     return NextResponse.json(
-      { error: 'Failed to update career' },
+      { error: 'Không thể cập nhật nghề nghiệp' },
       { status: 500 }
     );
   }
 }
 
 export async function DELETE(
-  request: Request,
+  request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
+    const authResult = await verifyAdminAuth(request);
+    if (!authResult.success) {
+      return NextResponse.json(
+        { error: authResult.error },
+        { status: authResult.status }
+      );
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(params.id)) {
+      return NextResponse.json(
+        { error: 'ID nghề nghiệp không hợp lệ' },
+        { status: 400 }
+      );
+    }
+
     await dbConnect();
     const career = await Career.findByIdAndDelete(params.id);
 
     if (!career) {
       return NextResponse.json(
-        { error: 'Career not found' },
+        { error: 'Không tìm thấy nghề nghiệp' },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({ message: 'Career deleted successfully' });
+    return NextResponse.json({ message: 'Xóa nghề nghiệp thành công' });
   } catch (error) {
     console.error('Error deleting career:', error);
     return NextResponse.json(
-      { error: 'Failed to delete career' },
+      { error: 'Không thể xóa nghề nghiệp' },
       { status: 500 }
     );
   }
-} 
+}

@@ -46,17 +46,41 @@ const UserSchema = new Schema<UserDocument>({
     type: Boolean,
     default: false,
   },
+  emailVerified: {
+    type: Boolean,
+    default: false,
+  },
+  verificationToken: {
+    type: String,
+    default: null,
+  },
+  verificationTokenExpires: {
+    type: Date,
+    default: null,
+  },
+  resetPasswordToken: {
+    type: String,
+    default: null,
+  },
+  resetPasswordExpires: {
+    type: Date,
+    default: null,
+  },
   personalityType: {
     type: String,
-    optional: true,
+    required: false,
   },
   profilePicture: {
     type: String,
-    optional: true,
+    required: false,
+  },
+  avatar: {
+    type: String,
+    required: false,
   },
   lastLogin: {
     type: Date,
-    optional: true,
+    required: false,
   },
 }, {
   timestamps: true,
@@ -64,4 +88,4 @@ const UserSchema = new Schema<UserDocument>({
 
 const User = mongoose.models.User || mongoose.model<UserDocument>('User', UserSchema);
 
-export default User; 
+export default User;

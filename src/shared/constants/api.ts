@@ -5,6 +5,7 @@ export const API_ENDPOINTS = {
     LOGOUT: '/api/auth/logout',
     ME: '/api/auth/me',
     VERIFY: '/api/auth/verify',
+    FORGOT_PASSWORD: '/api/auth/forgot-password',
     RESET_PASSWORD: '/api/auth/reset-password',
     CHANGE_PASSWORD: '/api/auth/change-password',
   },
@@ -12,17 +13,20 @@ export const API_ENDPOINTS = {
     BASE: '/api/users',
     BY_ID: (id: string) => `/api/users/${id}`,
     PROFILE: '/api/users/profile',
+    CHANGE_PASSWORD: '/api/users/change-password',
+    TEST_HISTORY: '/api/users/test-history',
   },
   TEST: {
-    QUESTIONS: '/api/test/questions',
+    QUESTIONS: '/api/questions',
+    QUESTIONS_STATS: '/api/questions/stats',
     SUBMIT: '/api/test/submit',
-    RESULTS: '/api/test/results',
-    HISTORY: '/api/test/history',
+    SAVE_RESULT: '/api/test/save-result',
+    RESULT_BY_TYPE: (type: string) => `/api/test/result/${type}`,
+    LAST: '/api/test/last',
   },
   CAREERS: {
     BASE: '/api/careers',
     BY_ID: (id: string) => `/api/careers/${id}`,
-    SEARCH: '/api/careers/search',
     BY_PERSONALITY: (type: string) => `/api/careers/personality/${type}`,
   },
   PERSONALITY_TYPES: {
@@ -34,7 +38,8 @@ export const API_ENDPOINTS = {
     USERS: '/api/admin/users',
     QUESTIONS: '/api/admin/questions',
     CAREERS: '/api/admin/careers',
-  }
+    PERSONALITY_TYPES: '/api/admin/personality-types',
+  },
 } as const;
 
 export const HTTP_STATUS = {
@@ -45,4 +50,4 @@ export const HTTP_STATUS = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   INTERNAL_SERVER_ERROR: 500,
-} as const; 
+} as const;

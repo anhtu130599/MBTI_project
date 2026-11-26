@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import NextLink from 'next/link';
 import { TextField, Box, Link, Alert } from '@mui/material';
 import { Button } from '@/shared/ui';
 import { ROUTES } from '@/shared/constants';
@@ -18,7 +19,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSubmit, isLoading, onSuc
   });
   const [error, setError] = useState('');
 
-  // Reset form when component mounts or re-mounts
   useEffect(() => {
     setFormData({
       username: '',
@@ -44,9 +44,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSubmit, isLoading, onSuc
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     }));
   };
 
@@ -57,7 +57,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSubmit, isLoading, onSuc
           {error}
         </Alert>
       )}
-      
+
       <TextField
         fullWidth
         label="Tên đăng nhập"
@@ -69,7 +69,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSubmit, isLoading, onSuc
         required
         autoComplete="username"
       />
-      
+
       <TextField
         fullWidth
         label="Mật khẩu"
@@ -94,11 +94,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSubmit, isLoading, onSuc
       </Button>
 
       <Box textAlign="center">
-        <Link href={ROUTES.RESET_PASSWORD} variant="body2">
+        <Link component={NextLink} href={ROUTES.FORGOT_PASSWORD} variant="body2">
           Quên mật khẩu?
         </Link>
         {' | '}
-        <Link href={ROUTES.REGISTER} variant="body2">
+        <Link component={NextLink} href={ROUTES.REGISTER} variant="body2">
           Chưa có tài khoản? Đăng ký
         </Link>
       </Box>
@@ -106,4 +106,4 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSubmit, isLoading, onSuc
   );
 };
 
-export default LoginForm; 
+export default LoginForm;

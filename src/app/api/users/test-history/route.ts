@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import dbConnect from '@/lib/mongodb';
+import mongoose from 'mongoose';
 import { jwtVerify } from 'jose';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+import dbConnect from '@/lib/mongodb';
+import { getJwtSecretKey } from '@/shared/utils/auth';
 
 async function getAuthenticatedUser(request: NextRequest) {
   const token = request.cookies.get('auth-token')?.value;
@@ -11,63 +11,81 @@ async function getAuthenticatedUser(request: NextRequest) {
   }
 
   try {
-    const payload = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-    return payload.payload.userId as string;
+    const payload = await jwtVerify(token, getJwtSecretKey());
+    const userId = payload.payload.userId || payload.payload.id;
+    if (!userId) throw new Error('Unauthorized');
+    return String(userId);
   } catch {
     throw new Error('Unauthorized');
   }
 }
 
-// interface TestHistoryDocument {
-//   _id: {
-//     toString: () => string;
-//   };
-//   personalityType: string;
-//   scores: Record<string, number>;
-//   percentages: Record<string, number>;
-//   careerRecommendations: string[];
-//   totalQuestions: number;
-//   createdAt: Date;
-// }
-
 export async function GET(request: NextRequest) {
   try {
     const userId = await getAuthenticatedUser(request);
-    
+
     await dbConnect();
-    
-    // Lấy lịch sử test thực tế từ database
     const { TestResult } = await import('@/models');
+    const resultId = request.nextUrl.searchParams.get('id');
+
+    if (resultId) {
+      if (!mongoose.Types.ObjectId.isValid(resultId)) {
+        return NextResponse.json({ error: 'ID kết quả không hợp lệ' }, { status: 400 });
+      }
+      const single = await TestResult.findOne({ _id: resultId, userId }).lean<{
+        _id: mongoose.Types.ObjectId;
+        personalityType: string;
+        scores: Record<string, number>;
+        percentages: Record<string, number>;
+        careerRecommendations: string[];
+        totalQuestions: number;
+        createdAt: Date;
+      }>();
+      if (!single) {
+        return NextResponse.json({ error: 'Không tìm thấy kết quả trong lịch sử' }, { status: 404 });
+      }
+      return NextResponse.json({
+        id: String(single._id),
+        personalityType: single.personalityType,
+        type: single.personalityType,
+        scores: single.scores,
+        percentages: single.percentages,
+        careerRecommendations: single.careerRecommendations,
+        totalQuestions: single.totalQuestions,
+        createdAt: single.createdAt,
+        timestamp: single.createdAt,
+      });
+    }
+
     const testHistory = await TestResult.find({ userId })
       .sort({ createdAt: -1 })
       .lean();
 
-    // Transform data to match expected format
     const formattedHistory = testHistory.map((result) => ({
       id: String(result._id),
       personalityType: result.personalityType,
-      type: result.personalityType, // For compatibility
+      type: result.personalityType,
       scores: result.scores,
       percentages: result.percentages,
       careerRecommendations: result.careerRecommendations,
       totalQuestions: result.totalQuestions,
       createdAt: result.createdAt,
-      timestamp: result.createdAt
+      timestamp: result.createdAt,
     }));
 
     return NextResponse.json(formattedHistory);
   } catch (e) {
     const error = e as Error;
-    console.error('Get test history error:', error);
     if (error.message === 'Unauthorized') {
       return NextResponse.json(
-        { message: 'Unauthorized' },
+        { error: 'Bạn chưa đăng nhập', message: 'Unauthorized' },
         { status: 401 }
       );
     }
+    console.error('Get test history error:', error);
     return NextResponse.json(
-      { message: 'Internal server error' },
+      { error: 'Không thể tải lịch sử làm bài', message: 'Internal server error' },
       { status: 500 }
     );
   }
-} 
+}

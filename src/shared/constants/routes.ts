@@ -4,6 +4,7 @@ export const ROUTES = {
   ABOUT: '/about',
   LOGIN: '/login',
   REGISTER: '/register',
+  FORGOT_PASSWORD: '/forgot-password',
   TEST: '/test',
   TEST_QUESTIONS: '/test/questions',
   TEST_RESULT: '/test/result',
@@ -18,7 +19,7 @@ export const ROUTES = {
   PROFILE: '/profile',
   SETTINGS_PROFILE: '/settings/profile',
   SETTINGS_CHANGE_PASSWORD: '/settings/change-password',
-  
+
   // Admin routes
   ADMIN: '/admin',
   ADMIN_USERS: '/admin/users',
@@ -27,4 +28,4 @@ export const ROUTES = {
   ADMIN_CAREERS: '/admin/careers',
   ADMIN_PERSONALITY_TYPES: '/admin/personality-types',
   ADMIN_STATS: '/admin/stats',
-} as const; 
+} as const;

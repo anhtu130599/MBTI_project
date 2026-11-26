@@ -4,9 +4,9 @@ export interface Question {
   options: {
     id: string;
     text: string;
-    value: 'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P';
+    value?: 'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P';
   }[];
   category: string; // Allow flexible category names
   isActive?: boolean;
   order?: number;
-} 
+}

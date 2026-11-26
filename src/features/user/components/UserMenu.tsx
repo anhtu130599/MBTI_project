@@ -10,27 +10,30 @@ import {
   Avatar,
   Divider,
   Box,
-  Typography
+  Typography,
 } from '@mui/material';
 import {
   Person as PersonIcon,
   Settings as SettingsIcon,
   ExitToApp as LogoutIcon,
   AdminPanelSettings as AdminIcon,
-  AccountCircle
+  AccountCircle,
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { UserResponse } from '@/core/domain/entities';
 import { ROUTES } from '@/shared/constants';
 
 interface UserMenuProps {
-  user: UserResponse | {
-    username: string;
-    firstName?: string;
-    lastName?: string;
-    email: string;
-    role: string;
-  };
+  user:
+    | UserResponse
+    | {
+        username: string;
+        firstName?: string;
+        lastName?: string;
+        email: string;
+        role: string;
+        avatar?: string;
+      };
   onLogout: () => void;
 }
 
@@ -45,7 +48,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
   const handleMenuClose = () => {
     setAnchorEl(null);
   };
-  
+
   const handleNavigate = (path: string) => {
     handleMenuClose();
     router.push(path);
@@ -68,7 +71,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
 
   const getDisplayName = () => {
     if (user.firstName && user.lastName) {
-      return `${user.firstName} ${user.lastName}`;
+      return `${user.lastName} ${user.firstName}`;
     }
     if (user.firstName) {
       return user.firstName;
@@ -78,11 +81,11 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
 
   return (
     <>
-      <IconButton
-        onClick={handleMenuOpen}
-        color="inherit"
-      >
-        <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main' }}>
+      <IconButton onClick={handleMenuOpen} color="inherit" aria-label="Menu tài khoản">
+        <Avatar
+          src={user.avatar || undefined}
+          sx={{ width: 34, height: 34, bgcolor: 'secondary.main' }}
+        >
           {user.firstName ? getInitials(user.firstName, user.lastName) : <AccountCircle />}
         </Avatar>
       </IconButton>
@@ -104,12 +107,16 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
           sx: {
             mt: 1.5,
             minWidth: 240,
-          }
+          },
         }}
       >
         <Box sx={{ p: 2, textAlign: 'center' }}>
-            <Typography variant="subtitle1">{getDisplayName()}</Typography>
-            <Typography variant="body2" color="text.secondary">{user.email}</Typography>
+          <Typography variant="subtitle1" fontWeight={600}>
+            {getDisplayName()}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {user.email}
+          </Typography>
         </Box>
         <Divider />
         <MenuItem onClick={() => handleNavigate(ROUTES.PROFILE)}>
@@ -118,7 +125,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
           </ListItemIcon>
           <ListItemText>Hồ sơ của tôi</ListItemText>
         </MenuItem>
-        
+
         <MenuItem onClick={() => handleNavigate(ROUTES.SETTINGS_PROFILE)}>
           <ListItemIcon>
             <SettingsIcon fontSize="small" />
@@ -134,7 +141,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
             <ListItemText>Trang quản trị</ListItemText>
           </MenuItem>
         )}
-        
+
         <Divider />
         <MenuItem onClick={handleLogoutClick} sx={{ color: 'error.main' }}>
           <ListItemIcon>
@@ -147,4 +154,4 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
   );
 };
 
-export default UserMenu; 
+export default UserMenu;

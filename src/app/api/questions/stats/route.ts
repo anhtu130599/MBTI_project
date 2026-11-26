@@ -5,18 +5,25 @@ import Question from '@/core/infrastructure/database/models/Question';
 export async function GET() {
   try {
     await dbConnect();
-    
+
+    const activeFilter = { isActive: { $ne: false } };
     const [totalQuestions, categoryStats] = await Promise.all([
-      Question.countDocuments({}),
+      Question.countDocuments(activeFilter),
       Question.aggregate([
-        { $group: { _id: '$category', count: { $sum: 1 } } }
-      ])
+        { $match: activeFilter },
+        { $group: { _id: '$category', count: { $sum: 1 } } },
+      ]),
     ]);
 
-    const categories = categoryStats.reduce((acc, cat) => {
-      acc[cat._id] = cat.count;
-      return acc;
-    }, {});
+    const categories: Record<string, number> = categoryStats.reduce(
+      (acc: Record<string, number>, cat: { _id: string; count: number }) => {
+        if (cat._id) {
+          acc[cat._id] = cat.count;
+        }
+        return acc;
+      },
+      {}
+    );
 
     return NextResponse.json({
       success: true,
@@ -26,16 +33,17 @@ export async function GET() {
           EI: categories.EI || 0,
           SN: categories.SN || 0,
           TF: categories.TF || 0,
-          JP: categories.JP || 0
+          JP: categories.JP || 0,
         },
-        estimatedTime: Math.ceil(totalQuestions * 1.5) // 1.5 phút/câu
-      }
+        // Ước tính ~15 giây/câu (20 câu ~ 5 phút) khớp với mô tả sản phẩm
+        estimatedTime: totalQuestions > 0 ? Math.max(1, Math.ceil(totalQuestions * 0.25)) : 0,
+      },
     });
   } catch (error) {
     console.error('Error fetching question stats:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch question statistics' },
+      { success: false, error: 'Không thể tải thống kê câu hỏi' },
       { status: 500 }
     );
   }
-} 
+}

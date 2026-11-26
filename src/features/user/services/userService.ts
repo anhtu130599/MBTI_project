@@ -4,11 +4,13 @@ import { getAuthHeaders } from '@/shared/utils/auth';
 async function request(endpoint: string, options: RequestInit = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
   const authHeaders = await getAuthHeaders();
-  
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+
   const config: RequestInit = {
+    credentials: 'include',
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...authHeaders,
       ...options.headers,
     } as HeadersInit,
@@ -17,8 +19,8 @@ async function request(endpoint: string, options: RequestInit = {}) {
   const response = await fetch(url, config);
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({ message: 'An unknown error occurred' }));
-    throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+    const errorData = await response.json().catch(() => ({ error: 'Đã xảy ra lỗi không xác định' }));
+    throw new Error(errorData.error || errorData.message || `Lỗi máy chủ (${response.status})`);
   }
 
   return response.json();
@@ -29,10 +31,10 @@ export const userService = {
     return request('/users/profile');
   },
 
-  updateProfile: async (data: { firstName: string; lastName: string }) => {
+  updateProfile: async (data: { firstName: string; lastName: string } | FormData) => {
     return request('/users/profile', {
       method: 'PUT',
-      body: JSON.stringify(data),
+      body: data instanceof FormData ? data : JSON.stringify(data),
     });
   },
 
@@ -42,8 +44,8 @@ export const userService = {
       body: JSON.stringify(data),
     });
   },
-  
+
   getTestHistory: async () => {
     return request('/users/test-history');
-  }
-}; 
+  },
+};

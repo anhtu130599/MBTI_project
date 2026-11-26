@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import jwt from 'jsonwebtoken';
 import dbConnect from '@/lib/mongodb';
 import User from '@/core/infrastructure/database/models/User';
-import jwt from 'jsonwebtoken';
 
 interface VerifyPayload extends jwt.JwtPayload {
   email: string;
@@ -10,75 +10,73 @@ interface VerifyPayload extends jwt.JwtPayload {
 export async function POST(request: NextRequest) {
   try {
     const { token } = await request.json();
-    
-    if (!token) {
+
+    if (!token || typeof token !== 'string') {
       return NextResponse.json(
         { error: 'Token xác thực không hợp lệ' },
-        { status: 400 }
-      );
-    }
-    
-        // Xác thực token
-    let decoded: VerifyPayload;
-    try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key') as VerifyPayload;
-    } catch {
-      return NextResponse.json(
-        { error: 'Token xác thực đã hết hạn hoặc không hợp lệ' },
         { status: 400 }
       );
     }
 
     await dbConnect();
 
-    // Tìm người dùng theo email từ token
-    const user = await User.findOne({ email: decoded.email });
-    
+    let user = await User.findOne({ verificationToken: token });
+
+    // Backward-compatible fallback for legacy JWT verification tokens
+    if (!user && process.env.JWT_SECRET) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET) as VerifyPayload;
+        if (decoded?.email) {
+          user = await User.findOne({ email: decoded.email.toLowerCase() });
+        }
+      } catch {
+        // Ignore JWT parse failure for opaque hex tokens
+      }
+    }
+
     if (!user) {
       return NextResponse.json(
-        { error: 'Không tìm thấy người dùng' },
-        { status: 404 }
+        { error: 'Token xác thực không hợp lệ hoặc đã được sử dụng' },
+        { status: 400 }
       );
     }
-    
-    // Kiểm tra xem email đã được xác thực chưa
-    if (user.emailVerified) {
-      return NextResponse.json(
-        { message: 'Email đã được xác thực trước đó' }
-      );
+
+    if (user.emailVerified || user.isVerified) {
+      return NextResponse.json({
+        success: true,
+        message: 'Email đã được xác thực trước đó',
+      });
     }
-    
-    // Kiểm tra token có khớp không
-    if (user.verificationToken !== token) {
+
+    if (user.verificationToken && user.verificationToken !== token) {
       return NextResponse.json(
         { error: 'Token xác thực không đúng' },
         { status: 400 }
       );
     }
-    
-    // Kiểm tra thời hạn token
-    if (user.verificationTokenExpires < new Date()) {
+
+    if (user.verificationTokenExpires && user.verificationTokenExpires < new Date()) {
       return NextResponse.json(
         { error: 'Token xác thực đã hết hạn' },
         { status: 400 }
       );
     }
-    
-    // Cập nhật trạng thái xác thực
+
     user.emailVerified = true;
+    user.isVerified = true;
     user.verificationToken = null;
     user.verificationTokenExpires = null;
     await user.save();
-    
+
     return NextResponse.json({
-      message: 'Xác thực email thành công!'
+      success: true,
+      message: 'Xác thực email thành công!',
     });
   } catch (e) {
-    const error = e as Error;
-    console.error('Error verifying email:', error);
+    console.error('Error verifying email:', e);
     return NextResponse.json(
       { error: 'Xác thực email thất bại' },
       { status: 500 }
     );
   }
-} 
+}

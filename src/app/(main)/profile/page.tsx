@@ -1,11 +1,26 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Container, Typography, Card, CardContent, Grid, Box, CircularProgress, Alert, List, ListItem, ListItemText, Divider, Button, Chip } from '@mui/material';
+import {
+  Container,
+  Typography,
+  Card,
+  CardContent,
+  Grid,
+  Box,
+  CircularProgress,
+  Alert,
+  List,
+  ListItem,
+  ListItemText,
+  Divider,
+  Button,
+  Chip,
+  Avatar,
+} from '@mui/material';
 import Link from 'next/link';
 import { ROUTES } from '@/shared/constants';
 
-// Interface cho user từ API
 interface User {
   _id: string;
   username: string;
@@ -14,11 +29,11 @@ interface User {
   email: string;
   role: string;
   emailVerified?: boolean;
+  avatar?: string;
   createdAt: string;
   lastLogin?: string;
 }
 
-// Interface cho test history từ API
 interface TestHistoryItem {
   id: string;
   personalityType: string;
@@ -46,39 +61,31 @@ export default function UserProfilePage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Gọi API để lấy thông tin user
         const userResponse = await fetch('/api/auth/me', {
-          credentials: 'include', // Include cookies
+          credentials: 'include',
         });
-        
-        let userData = null;
+
         if (userResponse.ok) {
           const userResult = await userResponse.json();
-          // API trả về { success: true, data: user }
           if (userResult.success && userResult.data) {
-            userData = userResult.data;
-            setUser(userData);
+            setUser(userResult.data);
           } else {
-            throw new Error('Invalid response format');
+            throw new Error('Dữ liệu người dùng không hợp lệ');
           }
         } else {
           throw new Error('Không thể tải thông tin người dùng');
         }
 
-        // Gọi API để lấy lịch sử làm bài
         const historyResponse = await fetch('/api/users/test-history', {
-          credentials: 'include', // Include cookies
+          credentials: 'include',
         });
-        
+
         if (historyResponse.ok) {
           const historyData = await historyResponse.json();
-          // API trả về array trực tiếp thay vì { data }
           setTestHistory(Array.isArray(historyData) ? historyData : []);
         } else {
-          // Nếu không lấy được history, vẫn hiển thị thông tin user
           setTestHistory([]);
         }
-        
       } catch (err: unknown) {
         const errorMessage = err instanceof Error ? err.message : 'Không thể tải dữ liệu.';
         setError(errorMessage);
@@ -86,39 +93,57 @@ export default function UserProfilePage() {
         setIsLoading(false);
       }
     };
-    
+
     fetchData();
   }, []);
 
   return (
     <Container maxWidth="lg" sx={{ py: 8 }}>
-      <Typography variant="h4" component="h1" gutterBottom sx={{ mb: 4 }}>
+      <Typography variant="h4" component="h1" gutterBottom sx={{ mb: 4 }} fontWeight={700}>
         Hồ sơ của bạn
       </Typography>
-      
+
       <Grid container spacing={4}>
         <Grid item xs={12} md={4}>
           <Card>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Thông tin cá nhân</Typography>
+              <Typography variant="h6" gutterBottom>
+                Thông tin cá nhân
+              </Typography>
               <Divider sx={{ my: 2 }} />
               {isLoading ? (
-                <CircularProgress />
+                <Box display="flex" justifyContent="center" py={2}>
+                  <CircularProgress />
+                </Box>
               ) : error ? (
                 <Alert severity="error">{error}</Alert>
               ) : user ? (
                 <Box>
+                  <Box display="flex" justifyContent="center" mb={2}>
+                    <Avatar
+                      src={user.avatar || undefined}
+                      sx={{ width: 72, height: 72, bgcolor: 'primary.main', fontSize: 28 }}
+                    >
+                      {(user.firstName || user.username).charAt(0).toUpperCase()}
+                    </Avatar>
+                  </Box>
                   {(user.firstName || user.lastName) && (
                     <Typography variant="body1">
                       <strong>Họ tên:</strong> {`${user.lastName || ''} ${user.firstName || ''}`.trim()}
                     </Typography>
                   )}
-                  <Typography variant="body1" sx={{ mt: 1 }}><strong>Tên người dùng:</strong> {user.username}</Typography>
-                  <Typography variant="body1" sx={{ mt: 1 }}><strong>Email:</strong> {user.email}</Typography>
-                  <Typography variant="body1" sx={{ mt: 1 }}><strong>Vai trò:</strong> {user.role}</Typography>
+                  <Typography variant="body1" sx={{ mt: 1 }}>
+                    <strong>Tên người dùng:</strong> {user.username}
+                  </Typography>
+                  <Typography variant="body1" sx={{ mt: 1 }}>
+                    <strong>Email:</strong> {user.email}
+                  </Typography>
+                  <Typography variant="body1" sx={{ mt: 1 }}>
+                    <strong>Vai trò:</strong> {user.role === 'admin' ? 'Quản trị viên' : 'Người dùng'}
+                  </Typography>
                   {user.emailVerified !== undefined && (
                     <Typography variant="body1" sx={{ mt: 1 }}>
-                      <strong>Email đã xác thực:</strong> {user.emailVerified ? 'Có' : 'Chưa'}
+                      <strong>Email đã xác thực:</strong> {user.emailVerified ? 'Đã xác thực' : 'Chưa xác thực'}
                     </Typography>
                   )}
                   <Typography variant="body1" sx={{ mt: 1 }}>
@@ -140,10 +165,12 @@ export default function UserProfilePage() {
         <Grid item xs={12} md={8}>
           <Card>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Lịch sử làm bài</Typography>
+              <Typography variant="h6" gutterBottom>
+                Lịch sử làm bài
+              </Typography>
               <Divider sx={{ my: 2 }} />
               {isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
                   <CircularProgress />
                 </Box>
               ) : error ? (
@@ -152,37 +179,40 @@ export default function UserProfilePage() {
                 <List>
                   {testHistory.map((result, index) => (
                     <React.Fragment key={result.id}>
-                      <ListItem sx={{ py: 2 }}>
+                      <ListItem sx={{ py: 2, gap: 2, flexWrap: 'wrap' }}>
                         <ListItemText
+                          primaryTypographyProps={{ component: 'div' }}
+                          secondaryTypographyProps={{ component: 'div' }}
                           primary={
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                              <Typography variant="h6">
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+                              <Typography variant="h6" component="span">
                                 Loại tính cách: <strong>{result.personalityType}</strong>
                               </Typography>
-                              <Chip 
-                                label={`${result.totalQuestions} câu hỏi`} 
-                                size="small" 
-                                variant="outlined" 
+                              <Chip
+                                label={`${result.totalQuestions} câu hỏi`}
+                                size="small"
+                                variant="outlined"
                                 color="primary"
                               />
                             </Box>
                           }
                           secondary={
                             <Box>
-                              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
                                 Làm bài lúc: {new Date(result.createdAt).toLocaleString('vi-VN')}
                               </Typography>
                               <Typography variant="body2" color="text.secondary">
-                                <strong>Nghề nghiệp phù hợp:</strong> {result.careerRecommendations.slice(0, 3).join(', ')}
+                                <strong>Nghề nghiệp phù hợp:</strong>{' '}
+                                {result.careerRecommendations.slice(0, 3).join(', ')}
                                 {result.careerRecommendations.length > 3 && '...'}
                               </Typography>
                             </Box>
                           }
                         />
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                          <Button 
-                            component={Link} 
-                            href={`${ROUTES.TEST_RESULT}?type=${result.personalityType}&fromHistory=1`} 
+                          <Button
+                            component={Link}
+                            href={`${ROUTES.TEST_RESULT}?type=${result.personalityType}&resultId=${result.id}&fromHistory=1`}
                             variant="outlined"
                             size="small"
                           >
@@ -195,7 +225,14 @@ export default function UserProfilePage() {
                   ))}
                 </List>
               ) : (
-                <Typography>Bạn chưa có lịch sử làm bài nào.</Typography>
+                <Box textAlign="center" py={3}>
+                  <Typography color="text.secondary" paragraph>
+                    Bạn chưa có lịch sử làm bài nào.
+                  </Typography>
+                  <Button component={Link} href={ROUTES.TEST} variant="contained">
+                    Làm bài kiểm tra ngay
+                  </Button>
+                </Box>
               )}
             </CardContent>
           </Card>
@@ -203,4 +240,4 @@ export default function UserProfilePage() {
       </Grid>
     </Container>
   );
-} 
+}

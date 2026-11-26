@@ -8,9 +8,18 @@ interface OptionInput {
   value: string;
 }
 
-export async function GET() {
-  await dbConnect();
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export async function GET(request: NextRequest) {
   try {
+    const authResult = await verifyAdminAuth(request);
+    if (!authResult.success) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+
+    await dbConnect();
     const questions = await Question.find().sort({ createdAt: -1 });
     return NextResponse.json(questions);
   } catch (error) {
@@ -21,46 +30,52 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    // Verify admin authentication
     const authResult = await verifyAdminAuth(request);
     if (!authResult.success) {
-      return NextResponse.json({ error: authResult.error }, { status: 401 });
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
 
     await dbConnect();
     const data = await request.json();
-    
-    // Transform options to match the schema
-    const transformedData = {
-      ...data,
-      options: data.options.map((option: OptionInput, index: number) => ({
-        id: `option_${index + 1}`,
-        text: option.text,
-        value: option.value
-      }))
-    };
 
-    // Validate required fields
-    if (!transformedData.text || !transformedData.category || !transformedData.options || transformedData.options.length < 2) {
+    if (!Array.isArray(data.options) || data.options.length < 2) {
       return NextResponse.json({ error: 'Vui lòng nhập đầy đủ thông tin' }, { status: 400 });
     }
 
-    // Validate options
+    const transformedData = {
+      ...data,
+      text: String(data.text || '').trim(),
+      options: data.options.map((option: OptionInput, index: number) => ({
+        id: `option_${index + 1}`,
+        text: String(option.text || '').trim(),
+        value: option.value,
+      })),
+    };
+
+    if (!transformedData.text || !transformedData.category) {
+      return NextResponse.json({ error: 'Vui lòng nhập đầy đủ thông tin' }, { status: 400 });
+    }
+
     for (const option of transformedData.options) {
       if (!option.text || !option.value) {
-        return NextResponse.json({ error: 'Vui lòng nhập đầy đủ nội dung và giá trị cho tất cả đáp án' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Vui lòng nhập đầy đủ nội dung và giá trị cho tất cả đáp án' },
+          { status: 400 }
+        );
       }
     }
 
-    // Check for duplicate question
-    const existingQuestion = await Question.findOne({ 
-      text: { $regex: new RegExp(`^${transformedData.text.trim()}$`, 'i') }
+    const existingQuestion = await Question.findOne({
+      text: { $regex: new RegExp(`^${escapeRegex(transformedData.text)}$`, 'i') },
     });
-    
+
     if (existingQuestion) {
-      return NextResponse.json({ 
-        error: 'Câu hỏi này đã tồn tại trong hệ thống. Vui lòng kiểm tra lại hoặc sử dụng câu hỏi khác.' 
-      }, { status: 409 });
+      return NextResponse.json(
+        {
+          error: 'Câu hỏi này đã tồn tại trong hệ thống. Vui lòng kiểm tra lại hoặc sử dụng câu hỏi khác.',
+        },
+        { status: 409 }
+      );
     }
 
     const question = await Question.create(transformedData);
@@ -73,10 +88,9 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    // Verify admin authentication
     const authResult = await verifyAdminAuth(request);
     if (!authResult.success) {
-      return NextResponse.json({ error: authResult.error }, { status: 401 });
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
 
     await dbConnect();
@@ -87,18 +101,35 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Thiếu ID câu hỏi' }, { status: 400 });
     }
 
-    // Transform options to match the schema
+    const trimmedText = String(updateData.text || '').trim();
+    if (!trimmedText || !Array.isArray(updateData.options) || updateData.options.length < 2) {
+      return NextResponse.json({ error: 'Vui lòng nhập đầy đủ thông tin' }, { status: 400 });
+    }
+
+    const existingDuplicate = await Question.findOne({
+      _id: { $ne: _id },
+      text: { $regex: new RegExp(`^${escapeRegex(trimmedText)}$`, 'i') },
+    });
+
+    if (existingDuplicate) {
+      return NextResponse.json(
+        { error: 'Câu hỏi này đã tồn tại trong hệ thống.' },
+        { status: 409 }
+      );
+    }
+
     const transformedData = {
       ...updateData,
+      text: trimmedText,
       options: updateData.options.map((option: OptionInput, index: number) => ({
         id: `option_${index + 1}`,
-        text: option.text,
-        value: option.value
-      }))
+        text: String(option.text || '').trim(),
+        value: option.value,
+      })),
     };
 
     const question = await Question.findByIdAndUpdate(_id, transformedData, { new: true });
-    
+
     if (!question) {
       return NextResponse.json({ error: 'Không tìm thấy câu hỏi' }, { status: 404 });
     }
@@ -112,10 +143,9 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    // Verify admin authentication
     const authResult = await verifyAdminAuth(request);
     if (!authResult.success) {
-      return NextResponse.json({ error: authResult.error }, { status: 401 });
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
 
     await dbConnect();
@@ -126,7 +156,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     const question = await Question.findByIdAndDelete(_id);
-    
+
     if (!question) {
       return NextResponse.json({ error: 'Không tìm thấy câu hỏi' }, { status: 404 });
     }
@@ -136,4 +166,4 @@ export async function DELETE(request: NextRequest) {
     console.error('Error deleting question:', error);
     return NextResponse.json({ error: 'Lỗi khi xóa câu hỏi' }, { status: 500 });
   }
-} 
+}

@@ -22,53 +22,45 @@ export function useAuth() {
   const login = async (credentials: LoginCredentials) => {
     setIsLoading(true);
     setError(null);
-    
+
     try {
-      // Call the actual API endpoint
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include', // Include cookies
+        credentials: 'include',
         body: JSON.stringify(credentials),
       });
 
+      const data = await response.json();
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.message || 'Login failed');
+        throw new Error(data.error || data.message || 'Đăng nhập thất bại');
       }
 
-      const data = await response.json();
-      
-      // Redirect based on where user came from or to home page
       if (data.success) {
-        // Check if there's a return URL in sessionStorage or go to home
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('auth-changed'));
+        }
         const returnUrl = sessionStorage.getItem('returnUrl') || '/';
-        sessionStorage.removeItem('returnUrl'); // Clean up
-        
-        console.log('🔗 Redirecting after login to:', returnUrl);
-        
-        // Nếu returnUrl là trang kết quả test và user là guest, đánh dấu để auto-save
+        sessionStorage.removeItem('returnUrl');
+
         if (returnUrl.includes('/test/result')) {
           const wasGuestUser = sessionStorage.getItem('wasGuestUser');
           if (wasGuestUser === 'true') {
             sessionStorage.setItem('wasLoggedOut', 'true');
-            console.log('🎯 Marked for auto-save on test result page (guest user)');
-          } else {
-            console.log('🎯 Logged user returned to test result page (no auto-save)');
           }
         }
-        
+
         router.push(returnUrl);
       }
-      
+
       return data;
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('An unexpected error occurred.');
+        setError('Đã xảy ra lỗi không mong muốn.');
       }
       throw err;
     } finally {
@@ -79,29 +71,31 @@ export function useAuth() {
   const register = async (userData: RegisterData) => {
     setIsLoading(true);
     setError(null);
-    
+
     try {
-      // Call the actual API endpoint
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify(userData),
       });
 
+      const data = await response.json();
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.message || 'Registration failed');
+        throw new Error(data.error || data.message || 'Đăng ký thất bại');
       }
 
-      const data = await response.json();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth-changed'));
+      }
       return data;
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('An unexpected error occurred.');
+        setError('Đã xảy ra lỗi không mong muốn.');
       }
       throw err;
     } finally {
@@ -116,7 +110,9 @@ export function useAuth() {
         method: 'POST',
         credentials: 'include',
       });
-      // Redirect to login page after logout
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth-changed'));
+      }
       router.push('/login');
     } finally {
       setIsLoading(false);
@@ -130,4 +126,4 @@ export function useAuth() {
     isLoading,
     error,
   };
-} 
+}

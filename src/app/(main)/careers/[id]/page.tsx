@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   Container,
   Typography,
@@ -11,27 +12,33 @@ import {
   CircularProgress,
   Alert,
   Button,
+  Divider,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useRouter } from 'next/navigation';
 
-interface Career {
+interface CareerDetail {
   _id: string;
   title: string;
   description: string;
-  personalityTypes: string[];
-  skills: string[];
-  salary: string;
-  education: string;
-  responsibilities: string[];
-  requirements: string[];
-  benefits: string[];
-  growth: string;
+  industry: string;
+  salaryRange?: {
+    min: number;
+    max: number;
+    currency: string;
+  };
+  requiredSkills?: string[];
+  educationLevel?: string;
+  experienceLevel?: string;
+  personalityTypes?: string[];
+  workEnvironment?: string;
+  location?: string;
+  jobOutlook?: string;
 }
 
 export default function CareerDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter();
-  const [career, setCareer] = useState<Career | null>(null);
+  const [career, setCareer] = useState<CareerDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -39,14 +46,14 @@ export default function CareerDetailPage({ params }: { params: { id: string } })
     const fetchCareer = async () => {
       try {
         const res = await fetch(`/api/careers/${params.id}`);
-        if (!res.ok) throw new Error('Failed to fetch career details');
+        if (!res.ok) throw new Error('Không thể tải thông tin chi tiết nghề nghiệp');
         const data = await res.json();
         setCareer(data);
       } catch (err) {
         if (err instanceof Error) {
           setError(err.message);
         } else {
-          setError('An unknown error occurred');
+          setError('Đã xảy ra lỗi không xác định');
         }
       } finally {
         setLoading(false);
@@ -57,8 +64,8 @@ export default function CareerDetailPage({ params }: { params: { id: string } })
 
   if (loading) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+      <Container maxWidth="lg" sx={{ py: 6 }}>
+        <Box display="flex" justifyContent="center" alignItems="center" minHeight="50vh">
           <CircularProgress />
         </Box>
       </Container>
@@ -67,41 +74,53 @@ export default function CareerDetailPage({ params }: { params: { id: string } })
 
   if (error || !career) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="error">{error || 'Career not found'}</Alert>
+      <Container maxWidth="lg" sx={{ py: 6 }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => router.push('/careers')} sx={{ mb: 3 }}>
+          Quay lại danh sách nghề nghiệp
+        </Button>
+        <Alert severity="error">{error || 'Không tìm thấy nghề nghiệp'}</Alert>
       </Container>
     );
   }
 
+  const salaryText = career.salaryRange
+    ? `${career.salaryRange.min.toLocaleString('vi-VN')} - ${career.salaryRange.max.toLocaleString('vi-VN')} ${career.salaryRange.currency}`
+    : 'Thỏa thuận';
+
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <Container maxWidth="lg" sx={{ py: 6 }}>
       <Button
         startIcon={<ArrowBackIcon />}
         onClick={() => router.back()}
-        sx={{ mb: 4 }}
+        sx={{ mb: 3 }}
       >
         Quay lại
       </Button>
 
-      <Paper elevation={3} sx={{ p: 4, mb: 4 }}>
-        <Typography variant="h4" component="h1" gutterBottom>
+      <Paper elevation={3} sx={{ p: { xs: 3, md: 4 } }}>
+        <Typography variant="h4" component="h1" gutterBottom fontWeight={700} color="primary.main">
           {career.title}
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" paragraph sx={{ lineHeight: 1.7 }}>
           {career.description}
         </Typography>
+
+        <Divider sx={{ my: 3 }} />
 
         <Grid container spacing={4}>
           <Grid item xs={12} md={6}>
             <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" gutterBottom>
-                Tính cách phù hợp
+              <Typography variant="h6" gutterBottom fontWeight={600}>
+                Nhóm tính cách phù hợp
               </Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {career.personalityTypes.map((type, index) => (
+                {(career.personalityTypes || []).map((type) => (
                   <Chip
-                    key={index}
+                    key={type}
                     label={type}
+                    component={Link}
+                    href={`/personality-types/${type}`}
+                    clickable
                     color="primary"
                     variant="outlined"
                   />
@@ -110,13 +129,13 @@ export default function CareerDetailPage({ params }: { params: { id: string } })
             </Box>
 
             <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" gutterBottom>
+              <Typography variant="h6" gutterBottom fontWeight={600}>
                 Kỹ năng cần thiết
               </Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {career.skills.map((skill, index) => (
+                {(career.requiredSkills || []).map((skill) => (
                   <Chip
-                    key={index}
+                    key={skill}
                     label={skill}
                     color="secondary"
                     variant="outlined"
@@ -125,68 +144,55 @@ export default function CareerDetailPage({ params }: { params: { id: string } })
               </Box>
             </Box>
 
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" gutterBottom>
+            <Box>
+              <Typography variant="h6" gutterBottom fontWeight={600}>
                 Thông tin cơ bản
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Mức lương: {career.salary}
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                <strong>Lĩnh vực:</strong> {career.industry || 'Chưa cập nhật'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                <strong>Mức lương tham khảo:</strong> {salaryText}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Yêu cầu học vấn: {career.education}
+                <strong>Yêu cầu học vấn:</strong> {career.educationLevel || 'Chưa cập nhật'}
               </Typography>
             </Box>
           </Grid>
 
           <Grid item xs={12} md={6}>
             <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" gutterBottom>
-                Trách nhiệm chính
+              <Typography variant="h6" gutterBottom fontWeight={600}>
+                Kinh nghiệm &amp; Địa điểm
               </Typography>
-              <ul>
-                {career.responsibilities.map((item, index) => (
-                  <li key={index}>
-                    <Typography variant="body2">{item}</Typography>
-                  </li>
-                ))}
-              </ul>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                <strong>Cấp bậc kinh nghiệm:</strong> {career.experienceLevel || 'Chưa cập nhật'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <strong>Địa điểm làm việc phổ biến:</strong> {career.location || 'Chưa cập nhật'}
+              </Typography>
             </Box>
 
             <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" gutterBottom>
-                Yêu cầu
+              <Typography variant="h6" gutterBottom fontWeight={600}>
+                Môi trường làm việc
               </Typography>
-              <ul>
-                {career.requirements.map((item, index) => (
-                  <li key={index}>
-                    <Typography variant="body2">{item}</Typography>
-                  </li>
-                ))}
-              </ul>
-            </Box>
-
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" gutterBottom>
-                Quyền lợi
+              <Typography variant="body2" color="text.secondary">
+                {career.workEnvironment || 'Chưa cập nhật'}
               </Typography>
-              <ul>
-                {career.benefits.map((item, index) => (
-                  <li key={index}>
-                    <Typography variant="body2">{item}</Typography>
-                  </li>
-                ))}
-              </ul>
             </Box>
 
             <Box>
-              <Typography variant="h6" gutterBottom>
-                Cơ hội phát triển
+              <Typography variant="h6" gutterBottom fontWeight={600}>
+                Triển vọng nghề nghiệp
               </Typography>
-              <Typography variant="body2">{career.growth}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {career.jobOutlook || 'Chưa cập nhật'}
+              </Typography>
             </Box>
           </Grid>
         </Grid>
       </Paper>
     </Container>
   );
-} 
+}

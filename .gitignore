@@ -8,6 +8,7 @@
 
 # next.js
 /.next/
+/.next-build/
 /out/
 
 # production
@@ -23,11 +24,17 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
+.env
+src/.env
 .env*.local
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+
+# user uploaded avatars
+public/avatars/*
+!public/avatars/.gitkeep
 
 # vercel
 .vercel

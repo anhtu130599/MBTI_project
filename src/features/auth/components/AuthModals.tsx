@@ -9,6 +9,7 @@ import {
   Tab,
   Box,
 } from '@mui/material';
+import toast from 'react-hot-toast';
 import { LoginForm } from './LoginForm';
 import { RegisterForm } from './RegisterForm';
 
@@ -30,7 +31,6 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
   const [activeTab, setActiveTab] = useState<'login' | 'register'>(initialTab);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Reset activeTab when initialTab changes or modal opens
   useEffect(() => {
     if (open) {
       setActiveTab(initialTab);
@@ -53,21 +53,20 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
         body: JSON.stringify(data),
       });
 
-      if (!response.ok) {
-        const responseData = await response.json();
-        throw new Error(responseData.message || 'Login failed');
+      const responseData = await response.json();
+      if (!response.ok || !responseData.success) {
+        throw new Error(responseData.error || responseData.message || 'Đăng nhập thất bại');
       }
 
-      const responseData = await response.json();
-      
-      if (responseData.success) {
-        onLoginSuccess?.(); // Let Header handle the rest
-      }
-    } catch (error) {
+      toast.success('Đăng nhập thành công!');
+    } finally {
       setIsLoading(false);
-      throw error; // Re-throw for LoginForm to handle
     }
-    setIsLoading(false);
+  };
+
+  const handleRegisterComplete = () => {
+    toast.success('Đăng ký thành công! Vui lòng kiểm tra email để xác thực tài khoản.');
+    onRegisterSuccess?.();
   };
 
   return (
@@ -86,13 +85,13 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
       <DialogContent>
         <Box sx={{ mt: 2 }}>
           {activeTab === 'login' ? (
-            <LoginForm 
+            <LoginForm
               onSubmit={handleLogin}
               isLoading={isLoading}
-              onSuccess={onLoginSuccess} 
+              onSuccess={onLoginSuccess}
             />
           ) : (
-            <RegisterForm onSuccess={onRegisterSuccess} />
+            <RegisterForm onSuccess={handleRegisterComplete} />
           )}
         </Box>
       </DialogContent>
@@ -100,4 +99,4 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
   );
 };
 
-export default AuthModals; 
+export default AuthModals;

@@ -1,87 +1,77 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import User from '@/core/infrastructure/database/models/User';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
-
-async function checkAdmin() {
-  const cookieStore = cookies();
-  const token = cookieStore.get('auth-token')?.value;
-  if (!token) return false;
-  try {
-    const payload = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-    return payload.payload.role === 'admin';
-  } catch {
-    return false;
-  }
-}
+import { verifyAdminAuth } from '@/shared/utils/auth';
 
 export async function GET(
-  _: NextRequest,
+  request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const isAdmin = await checkAdmin();
-    if (!isAdmin) {
-      return NextResponse.json(
-        { error: 'Không có quyền truy cập' },
-        { status: 403 }
-      );
+    const authResult = await verifyAdminAuth(request);
+    if (!authResult.success) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
+
+    if (!mongoose.Types.ObjectId.isValid(params.id)) {
+      return NextResponse.json({ error: 'ID người dùng không hợp lệ' }, { status: 400 });
+    }
+
     await dbConnect();
-    const user = await User.findById(params.id).select('-password -verificationToken -verificationTokenExpires');
+    const user = await User.findById(params.id).select(
+      '-password -verificationToken -verificationTokenExpires -resetPasswordToken -resetPasswordExpires'
+    );
+
     if (!user) {
-      return NextResponse.json(
-        { error: 'Không tìm thấy người dùng' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Không tìm thấy người dùng' }, { status: 404 });
     }
-    return NextResponse.json(user);
+
+    return NextResponse.json({
+      _id: user._id,
+      username: user.username,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      emailVerified: Boolean(user.emailVerified ?? user.isVerified),
+      createdAt: user.createdAt,
+      lastLogin: user.lastLogin,
+    });
   } catch (error) {
     console.error('Error fetching user details:', error);
-    return NextResponse.json(
-      { error: 'Lỗi khi lấy thông tin người dùng' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Lỗi khi lấy thông tin người dùng' }, { status: 500 });
   }
 }
 
 export async function DELETE(
-  _: NextRequest,
+  request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const isAdmin = await checkAdmin();
-    if (!isAdmin) {
-      return NextResponse.json(
-        { error: 'Không có quyền truy cập' },
-        { status: 403 }
-      );
+    const authResult = await verifyAdminAuth(request);
+    if (!authResult.success) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
+
+    if (!mongoose.Types.ObjectId.isValid(params.id)) {
+      return NextResponse.json({ error: 'ID người dùng không hợp lệ' }, { status: 400 });
+    }
+
     await dbConnect();
     const user = await User.findById(params.id);
     if (!user) {
-      return NextResponse.json(
-        { error: 'Không tìm thấy người dùng' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Không tìm thấy người dùng' }, { status: 404 });
     }
     if (user.role === 'admin') {
-      return NextResponse.json(
-        { error: 'Không thể xóa tài khoản admin' },
-        { status: 403 }
-      );
+      return NextResponse.json({ error: 'Không thể xóa tài khoản admin' }, { status: 403 });
     }
+
     await User.findByIdAndDelete(params.id);
     return NextResponse.json({ message: 'Xóa người dùng thành công' });
   } catch (error) {
     console.error('Error deleting user:', error);
-    return NextResponse.json(
-      { error: 'Lỗi khi xóa người dùng' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Lỗi khi xóa người dùng' }, { status: 500 });
   }
 }
 
@@ -90,43 +80,46 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const isAdmin = await checkAdmin();
-    if (!isAdmin) {
-      return NextResponse.json(
-        { error: 'Không có quyền truy cập' },
-        { status: 403 }
-      );
+    const authResult = await verifyAdminAuth(request);
+    if (!authResult.success) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
+
+    if (!mongoose.Types.ObjectId.isValid(params.id)) {
+      return NextResponse.json({ error: 'ID người dùng không hợp lệ' }, { status: 400 });
+    }
+
     const { username, email, role, emailVerified } = await request.json();
     await dbConnect();
     const user = await User.findById(params.id);
     if (!user) {
-      return NextResponse.json(
-        { error: 'Không tìm thấy người dùng' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Không tìm thấy người dùng' }, { status: 404 });
     }
-    user.username = username || user.username;
-    user.email = email || user.email;
-    user.role = role || user.role;
-    user.emailVerified = emailVerified !== undefined ? emailVerified : user.emailVerified;
+
+    if (username) user.username = String(username).trim();
+    if (email) user.email = String(email).trim().toLowerCase();
+    if (role === 'user' || role === 'admin') user.role = role;
+    if (typeof emailVerified === 'boolean') {
+      user.emailVerified = emailVerified;
+      user.isVerified = emailVerified;
+    }
+
     await user.save();
+
     return NextResponse.json({
       message: 'Cập nhật người dùng thành công',
       user: {
+        _id: user._id,
         id: user._id,
         username: user.username,
         email: user.email,
         role: user.role,
-        emailVerified: user.emailVerified,
-        createdAt: user.createdAt
-      }
+        emailVerified: Boolean(user.emailVerified ?? user.isVerified),
+        createdAt: user.createdAt,
+      },
     });
   } catch (error) {
     console.error('Error updating user:', error);
-    return NextResponse.json(
-      { error: 'Lỗi khi cập nhật người dùng' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Lỗi khi cập nhật người dùng' }, { status: 500 });
   }
-} 
+}
